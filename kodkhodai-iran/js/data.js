@@ -3,7 +3,7 @@ const GAME = {
   GRID: 30,
   TILE: 44,
   DAYS_PER_SEASON: 15,
-  DAY_MS: 3400,          // طول یک روز در سرعت ۱
+  DAY_MS: 3600000,       // طول یک روز در سرعت ۱ = یک ساعت واقعی (سرعت ۲: نیم ساعت، سرعت ۳: ۲۰ دقیقه)
   SAVE_KEY: 'kodkhodai_iran_save_v1',
   WIN_POP: 80,
   WIN_HAPPY: 70

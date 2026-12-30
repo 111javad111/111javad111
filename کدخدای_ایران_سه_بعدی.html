@@ -250,9 +250,9 @@ aside {
     <div class="top-actions">
       <div class="speed-group">
         <button id="btnPause" class="tbtn" title="توقف (Space)">⏸</button>
-        <button id="btnSpeed1" class="tbtn active" title="سرعت عادی">▶</button>
-        <button id="btnSpeed2" class="tbtn" title="سرعت ۲ برابر">⏩</button>
-        <button id="btnSpeed3" class="tbtn" title="سرعت ۳ برابر">⏭</button>
+        <button id="btnSpeed1" class="tbtn active" title="سرعت عادی — هر روز بازی = ۱ ساعت واقعی">▶</button>
+        <button id="btnSpeed2" class="tbtn" title="سرعت ۲ برابر — هر روز = نیم ساعت">⏩</button>
+        <button id="btnSpeed3" class="tbtn" title="سرعت ۳ برابر — هر روز = ۲۰ دقیقه">⏭</button>
       </div>
       <button id="btnTech" class="tbtn wide">🔬 فناوری</button>
       <button id="btnWalk" class="tbtn wide">🚶 قدم زدن</button>
@@ -320,7 +320,7 @@ aside {
       <button id="btnContinue" class="big-btn alt hidden">▶ ادامه بازی</button>
       <button id="btnHelp2" class="big-btn alt">📖 راهنمای بازی</button>
     </div>
-    <p class="title-foot">نسخهٔ ۳D v3 • بدون نیاز به نصب — همین‌جا در مرورگر بازی کنید • با ❤️ برای ایران</p>
+    <p class="title-foot">نسخهٔ ۳D v4 — هر روز = یک ساعت • بدون نصب، همین‌جا در مرورگر بازی کنید • با ❤️ برای ایران</p>
   </div>
 </div>
 
@@ -357,7 +357,7 @@ const GAME = {
   GRID: 30,
   TILE: 44,
   DAYS_PER_SEASON: 15,
-  DAY_MS: 3400,          // طول یک روز در سرعت ۱
+  DAY_MS: 3600000,       // طول یک روز در سرعت ۱ = یک ساعت واقعی (سرعت ۲: نیم ساعت، سرعت ۳: ۲۰ دقیقه)
   SAVE_KEY: 'kodkhodai_iran_save_v1',
   WIN_POP: 80,
   WIN_HAPPY: 70
@@ -662,6 +662,7 @@ function newGame() {
   assignHomes();
   log('به نام خدا، شهر «آفتابان» بنیاد نهاده شد. کدخدا، شهر را آباد کن!', 'gold');
   log('نکته: برای شروع، ۶ خانه و ۴ مزرعه بسازید 🎯', '');
+  log('⏰ هر روز این شهر یک ساعت واقعی طول می‌کشد؛ با دکمه‌های ⏩ و ⏭ سریع‌ترش کنید.', '');
   updateUI();
 }
 
@@ -1518,6 +1519,18 @@ const G = {
   cone: new THREE.ConeGeometry(0.5, 1, 8),
   torus: new THREE.TorusGeometry(0.5, 0.16, 6, 14)
 };
+/* هندسه‌های پرجزئیات‌تر برای آدم‌ها (در صورت پشتیبانی Three.js) */
+try { G.head = new THREE.SphereGeometry(0.5, 20, 16); } catch (e) { G.head = G.sphere; }
+try { G.ball = new THREE.SphereGeometry(0.5, 14, 10); } catch (e) { G.ball = G.sphere; }
+try {
+  if (THREE.LatheGeometry && THREE.Vector2) {
+    const prof = [[0.285, 0.16], [0.325, 0.24], [0.30, 0.48], [0.265, 0.78], [0.25, 1.06],
+      [0.262, 1.30], [0.285, 1.44], [0.22, 1.54], [0.10, 1.585]]
+      .map(p => new THREE.Vector2(p[0], p[1]));
+    G.robe = new THREE.LatheGeometry(prof, 18);
+  }
+} catch (e) { /* بدون لِیت از taper استفاده می‌شود */ }
+if (!G.robe) G.robe = G.taper;
 const matCache = new Map();
 function mat(color, opts = {}) {
   const key = color + JSON.stringify(opts);
@@ -1538,6 +1551,243 @@ function cone(color, x, y, z, r, h, opts) { return mesh(G.cone, color, x, y, z, 
 function archDoor(g, x, y, z, w = 0.85, h = 1.55, col = '#4a3222') {
   g.add(box(col, x, y + h * 0.36, z, w, h * 0.72, 0.12));
   g.add(mesh(G.dome, col, x, y + h * 0.72, z, w, h * 0.32, 0.12));
+}
+
+/* ---------- تکسچرهای رویه‌ای (بافت لباس، پوست، زمین) ---------- */
+let TEX = null;
+const GROUND_BASE = { grass: '#7ea95c', fertile: '#6da352', forest: '#5f8a4a', desert: '#dcba7d', mountain: '#9b9283', water: '#3a9cc4' };
+function srand(seed) { let s = (seed >>> 0) || 1; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
+function shadeHex(hex, f) {
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.min(255, Math.max(0, Math.round(((n >> 16) & 255) * f)));
+  const g = Math.min(255, Math.max(0, Math.round(((n >> 8) & 255) * f)));
+  const b = Math.min(255, Math.max(0, Math.round((n & 255) * f)));
+  return 'rgb(' + r + ',' + g + ',' + b + ')';
+}
+function makeCanvasTex(size, painter) {
+  let c;
+  try { c = document.createElement('canvas'); c.width = size; c.height = size; } catch (e) { return null; }
+  let g = null;
+  try { g = c.getContext('2d'); } catch (e) { return null; }
+  if (!g) return null;
+  try { painter(g, size); } catch (e) { return null; }
+  if (typeof THREE.CanvasTexture !== 'function') return null;
+  try {
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 4;
+    if (THREE.sRGBEncoding !== undefined) t.encoding = THREE.sRGBEncoding;
+    return t;
+  } catch (e) { return null; }
+}
+function blotches(g, size, rng, count, colors, rMin, rMax, aMax) {
+  for (let i = 0; i < count; i++) {
+    g.globalAlpha = 0.08 + rng() * aMax;
+    g.fillStyle = colors[Math.floor(rng() * colors.length)];
+    const r = rMin + rng() * (rMax - rMin);
+    g.beginPath();
+    if (g.ellipse) g.ellipse(rng() * size, rng() * size, r, r * (0.4 + rng() * 0.6), rng() * 3.14, 0, 6.29);
+    else g.arc(rng() * size, rng() * size, r, 0, 6.29);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
+function speckles(g, size, rng, count, colors, sMax, alpha) {
+  g.globalAlpha = alpha === undefined ? 0.5 : alpha;
+  for (let i = 0; i < count; i++) {
+    g.fillStyle = colors[Math.floor(rng() * colors.length)];
+    const s = 1 + rng() * sMax;
+    g.fillRect(rng() * size, rng() * size, s, s);
+  }
+  g.globalAlpha = 1;
+}
+function blades(g, size, rng, count, colors) {
+  g.lineWidth = 1;
+  for (let i = 0; i < count; i++) {
+    const x = rng() * size, y = rng() * size, len = 3 + rng() * 6;
+    g.strokeStyle = colors[Math.floor(rng() * colors.length)];
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rng() - 0.5) * 3, y - len); g.stroke();
+  }
+}
+function groundPainter(type) {
+  return function (g, size) {
+    const rng = srand(type.length * 977 + type.charCodeAt(0) * 131);
+    g.fillStyle = GROUND_BASE[type] || '#7ea95c';
+    g.fillRect(0, 0, size, size);
+    if (type === 'grass') {
+      blotches(g, size, rng, 70, ['#8fb669', '#6d9e48', '#86b25f'], 10, 42, 0.25);
+      blades(g, size, rng, 1300, ['#5d8a45', '#6da352', '#9dc47a', '#4f7d3c']);
+      speckles(g, size, rng, 160, ['#8a6b46', '#a5835c'], 3, 0.35);
+    } else if (type === 'fertile') {
+      blotches(g, size, rng, 55, ['#7a5c38', '#5d8a45', '#86b25f'], 12, 48, 0.22);
+      blades(g, size, rng, 900, ['#4f7d3c', '#6da352', '#2f5d2a']);
+      speckles(g, size, rng, 240, ['#6b4f30', '#9c8464', '#8d8d84'], 3, 0.5);
+    } else if (type === 'forest') {
+      blotches(g, size, rng, 70, ['#4c7239', '#6d8a4b', '#3e6030'], 12, 44, 0.3);
+      speckles(g, size, rng, 600, ['#8a6b3f', '#a5713a', '#7a5a33', '#5d7d3c'], 4, 0.55);
+      g.lineWidth = 1.4;
+      for (let i = 0; i < 70; i++) {
+        g.strokeStyle = rng() < 0.5 ? '#5a4326' : '#7a5c36';
+        const x = rng() * size, y = rng() * size;
+        g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rng() - 0.5) * 36, y + (rng() - 0.5) * 36); g.stroke();
+      }
+    } else if (type === 'desert') {
+      blotches(g, size, rng, 40, ['#eed49e', '#cda968'], 16, 55, 0.2);
+      g.lineWidth = 3;
+      for (let y = 6; y < size; y += 15) {
+        g.strokeStyle = rng() < 0.5 ? 'rgba(205,169,104,0.55)' : 'rgba(238,212,158,0.6)';
+        g.beginPath();
+        for (let x = 0; x <= size; x += 16) {
+          const yy = y + Math.sin(x / 24 + y) * 3;
+          if (x === 0) g.moveTo(x, yy); else g.lineTo(x, yy);
+        }
+        g.stroke();
+      }
+      speckles(g, size, rng, 320, ['#b08d55', '#8d8578', '#e8d3a0'], 3, 0.5);
+    } else if (type === 'mountain') {
+      blotches(g, size, rng, 60, ['#8a8172', '#aaa08f', '#7d7466'], 12, 46, 0.3);
+      g.lineWidth = 2;
+      for (let i = 0; i < 46; i++) {
+        g.strokeStyle = rng() < 0.6 ? 'rgba(104,95,82,0.6)' : 'rgba(196,188,174,0.55)';
+        let x = rng() * size, y = rng() * size;
+        g.beginPath(); g.moveTo(x, y);
+        for (let k = 0; k < 5; k++) { x += (rng() - 0.5) * 70; y += (rng() - 0.5) * 70; g.lineTo(x, y); }
+        g.stroke();
+      }
+      speckles(g, size, rng, 1000, ['#6f675a', '#c4bcae', '#8d8578'], 3, 0.5);
+    } else if (type === 'water') {
+      const grad = g.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0, '#4cb6dc'); grad.addColorStop(1, '#2c86b0');
+      g.fillStyle = grad; g.fillRect(0, 0, size, size);
+      blotches(g, size, rng, 36, ['#2f8fb8', '#5cc0e4'], 14, 50, 0.25);
+      g.lineWidth = 2;
+      for (let i = 0; i < 80; i++) {
+        g.strokeStyle = rng() < 0.6 ? 'rgba(255,255,255,0.4)' : 'rgba(170,225,245,0.45)';
+        const x = rng() * size, y = rng() * size, len = 8 + rng() * 26;
+        g.beginPath();
+        for (let px = 0; px <= len; px += 6) {
+          const yy = y + Math.sin(px / 5 + i) * 2;
+          if (px === 0) g.moveTo(x, yy); else g.lineTo(x + px, yy);
+        }
+        g.stroke();
+      }
+      speckles(g, size, rng, 160, ['#ffffff'], 2, 0.5);
+    }
+  };
+}
+function getTextures() {
+  if (TEX) return TEX;
+  TEX = { ground: {} };
+  TEX.fabric = makeCanvasTex(256, function (g, size) {
+    const rng = srand(42);
+    g.fillStyle = '#eae4d8'; g.fillRect(0, 0, size, size);
+    speckles(g, size, rng, 2800, ['#d9d2c2', '#f4efe4', '#cfc8b4'], 2, 0.5);
+    g.lineWidth = 1;
+    for (let y = 0; y < size; y += 3) {
+      g.strokeStyle = 'rgba(95,82,60,0.10)';
+      g.beginPath(); g.moveTo(0, y); g.lineTo(size, y); g.stroke();
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = i * 32;
+      const grad = g.createLinearGradient(x, 0, x + 32, 0);
+      grad.addColorStop(0, 'rgba(80,68,48,0.20)');
+      grad.addColorStop(0.5, 'rgba(255,255,255,0.10)');
+      grad.addColorStop(1, 'rgba(80,68,48,0.20)');
+      g.fillStyle = grad; g.fillRect(x, 0, 32, size);
+    }
+    g.fillStyle = 'rgba(122,84,40,0.75)'; g.fillRect(0, size - 46, size, 20);
+    g.fillStyle = 'rgba(255,230,170,0.9)';
+    for (let x = 8; x < size; x += 32) {
+      g.beginPath(); g.moveTo(x, size - 40); g.lineTo(x + 8, size - 36); g.lineTo(x, size - 32); g.lineTo(x - 8, size - 36); g.closePath(); g.fill();
+    }
+  });
+  TEX.skin = makeCanvasTex(128, function (g, size) {
+    const rng = srand(7);
+    g.fillStyle = '#f4e8d8'; g.fillRect(0, 0, size, size);
+    blotches(g, size, rng, 40, ['#ecd9c2', '#f8eedd', '#e8d0b4'], 6, 22, 0.18);
+    speckles(g, size, rng, 800, ['#e2c9a8', '#fbf3e6'], 2, 0.4);
+  });
+  TEX.bark = makeCanvasTex(128, function (g, size) {
+    const rng = srand(99);
+    g.fillStyle = '#6e4e32'; g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 110; i++) {
+      g.strokeStyle = rng() < 0.5 ? '#553a24' : '#8a6a48';
+      g.lineWidth = 1 + rng() * 3;
+      const x = rng() * size;
+      g.beginPath(); g.moveTo(x, rng() * size * 0.4);
+      g.lineTo(x + (rng() - 0.5) * 10, size * (0.5 + rng() * 0.5)); g.stroke();
+    }
+    speckles(g, size, rng, 300, ['#4a3220', '#93714f'], 3, 0.5);
+  });
+  TEX.leaf = makeCanvasTex(128, function (g, size) {
+    const rng = srand(123);
+    g.fillStyle = '#e6eadd'; g.fillRect(0, 0, size, size);
+    blotches(g, size, rng, 140, ['#ffffff', '#c6cdbc', '#dbe2cf', '#aeb8a0'], 4, 14, 0.5);
+    speckles(g, size, rng, 500, ['#93a186', '#f4f7ec'], 3, 0.5);
+  });
+  for (const tp of Object.keys(GROUND_BASE)) TEX.ground[tp] = makeCanvasTex(256, groundPainter(tp));
+  return TEX;
+}
+const _texMatCache = new Map();
+function texMaterial(key, params) {
+  if (_texMatCache.has(key)) return _texMatCache.get(key);
+  let m = null;
+  try { m = new THREE.MeshStandardMaterial(params); } catch (e) { m = null; }
+  _texMatCache.set(key, m);
+  return m;
+}
+function fabricMaterial(color) {
+  const t = getTextures().fabric;
+  const p = { color, roughness: 0.92, metalness: 0 };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = 0.02; }
+  return texMaterial('fabric|' + color, p) || mat(color);
+}
+function skinMaterial(color) {
+  const t = getTextures().skin;
+  const p = { color, roughness: 0.62, metalness: 0 };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = 0.008; }
+  return texMaterial('skin|' + color, p) || mat(color);
+}
+function groundMaterial(type) {
+  const t = getTextures().ground[type];
+  const p = { roughness: type === 'water' ? 0.32 : 0.96, metalness: type === 'water' ? 0.05 : 0 };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = type === 'water' ? 0.015 : 0.04; }
+  else p.color = GROUND_BASE[type] || '#7ea95c';
+  return texMaterial('ground|' + type, p) || mat(p.color || '#7ea95c');
+}
+function barkMaterial() {
+  const t = getTextures().bark;
+  const p = { color: '#8a6a48', roughness: 0.95, metalness: 0 };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = 0.03; }
+  return texMaterial('bark', p) || mat('#6b4b30');
+}
+function leafMaterial() {
+  const t = getTextures().leaf;
+  const p = { color: '#ffffff', roughness: 0.9, metalness: 0 };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = 0.03; }
+  return texMaterial('leaf', p) || mat('#4f8a4b');
+}
+function rockMaterial() {
+  const t = getTextures().ground.mountain;
+  const p = { color: '#b7ad9c', roughness: 0.95, metalness: 0, flatShading: true };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = 0.05; }
+  return texMaterial('rock', p) || mat('#948b7c', { flatShading: true });
+}
+function sandBigMaterial() {
+  let t = getTextures().ground.desert;
+  try {
+    if (t && t.clone) { t = t.clone(); t.needsUpdate = true; if (t.repeat && t.repeat.set) t.repeat.set(26, 26); }
+  } catch (e) { /* تکسچر اصلی */ }
+  const p = { color: '#d9bd85', roughness: 0.97, metalness: 0 };
+  if (t) { p.map = t; p.bumpMap = t; p.bumpScale = 0.02; }
+  return texMaterial('sandBig', p) || mat('#c2a678');
+}
+function part(geo, material, x, y, z, sx, sy, sz) {
+  const m = new THREE.Mesh(geo, material);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
 }
 
 /* ---------- راه‌اندازی ---------- */
@@ -1606,37 +1856,42 @@ const TERRAIN_COL = {
 function buildTerrain() {
   terrainGroup.clear(); staticGroup.clear();
   const N = GAME.GRID;
-  const tileMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0 });
-  const inst = new THREE.InstancedMesh(G.box, tileMat, N * N);
-  inst.receiveShadow = true;
   const dummy = new THREE.Object3D();
   const col = new THREE.Color();
   const forestPos = [], mtnPos = [];
-  let i = 0;
+  const byType = {};
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const t = S.map[y][x];
-    const c = TERRAIN_COL[t.t] || TERRAIN_COL.grass;
-    col.set(c);
-    const shade = 0.9 + t.deco * 0.2;
-    col.multiplyScalar(shade);
-    const h = t.t === 'water' ? 0.22 : 0.5;
-    dummy.position.set((x + 0.5) * T3, -h / 2 + (t.t === 'water' ? -0.14 : 0), (y + 0.5) * T3);
-    dummy.scale.set(T3, h, T3);
-    dummy.rotation.set(0, 0, 0);
-    dummy.updateMatrix();
-    inst.setMatrixAt(i, dummy.matrix);
-    inst.setColorAt(i, col);
-    i++;
+    if (!byType[t.t]) byType[t.t] = [];
+    byType[t.t].push([x, y, t.deco]);
     if (t.t === 'forest' && !t.b) forestPos.push([x, y]);
     if (t.t === 'mountain') mtnPos.push([x, y, t.deco]);
   }
-  inst.instanceMatrix.needsUpdate = true;
-  if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
-  terrainGroup.add(inst);
+  // برای هر نوع زمین یک InstancedMesh با تکسچر اختصاصی همان نوع
+  for (const tp of Object.keys(byType)) {
+    const list = byType[tp];
+    const inst = new THREE.InstancedMesh(G.box, groundMaterial(tp), list.length);
+    inst.receiveShadow = true;
+    const h = tp === 'water' ? 0.22 : 0.5;
+    list.forEach(([x, y, deco], i) => {
+      col.set('#ffffff');
+      col.multiplyScalar(0.9 + deco * 0.2);
+      dummy.position.set((x + 0.5) * T3, -h / 2 + (tp === 'water' ? -0.14 : 0), (y + 0.5) * T3);
+      dummy.scale.set(T3, h, T3);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      inst.setMatrixAt(i, dummy.matrix);
+      inst.setColorAt(i, col);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+    if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+    terrainGroup.add(inst);
+  }
 
-  // درختان سه‌بعدی (تنه + تاج)
-  const trunks = new THREE.InstancedMesh(G.cyl, mat('#6b4b30'), forestPos.length);
-  crownMat = mat(currentSeason().tree);
+  // درختان سه‌بعدی (تنه با پوست درخت + تاج با بافت برگ)
+  const trunks = new THREE.InstancedMesh(G.cyl, barkMaterial(), forestPos.length);
+  crownMat = leafMaterial();
+  if (crownMat && crownMat.color && crownMat.color.set) crownMat.color.set(currentSeason().tree);
   const crowns = new THREE.InstancedMesh(G.sphere, crownMat, forestPos.length);
   trunks.castShadow = crowns.castShadow = true;
   forestPos.forEach(([x, y], k) => {
@@ -1677,52 +1932,136 @@ function makeHumanoid(color, opts = {}) {
   const g = new THREE.Group();
   const scale = opts.scale || 1;
   const skin = opts.skin || pick(SKIN);
-  const robe = mat(color);
-  const dark = mat('#3c2f24');
   const hat = opts.hat !== undefined ? opts.hat : (Math.random() < 0.55 ? 'turban' : 'cap');
+  const robeM = fabricMaterial(color);
+  const skinM = skinMaterial(skin);
+  const trouserM = mat('#3c2f24');
+  const shoeM = mat('#2b211a');
+  const beltM = mat(opts.belt || '#7a4a2a');
+  const hairCol = pick(['#2b211a', '#4a3320', '#6e5638', '#3a3a3a', '#8a8a8a', '#d8d8d8']);
+  const hairM = mat(hairCol);
+  const irisM = mat(pick(['#3a2415', '#1c1c22', '#4a3220', '#2e4a38', '#24435a']));
 
-  // تن‌پوش (لباس بلند ایرانی)
-  const torso = mesh(G.taper, color, 0, 0.92, 0, 0.66, 1.1, 0.46);
-  g.add(torso);
-  // کمربند
-  g.add(mesh(G.cyl, opts.belt || '#7a4a2a', 0, 0.72, 0, 0.62, 0.12, 0.44));
-  // سر و گردن
-  g.add(mesh(G.cyl, skin, 0, 1.52, 0, 0.16, 0.14, 0.16));
-  g.add(mesh(G.sphere, skin, 0, 1.72, 0, 0.42, 0.46, 0.42));
-  // چشم‌ها (برای نمای نزدیک)
-  g.add(mesh(G.sphere, '#221a14', -0.09, 1.74, 0.19, 0.055, 0.055, 0.04));
-  g.add(mesh(G.sphere, '#221a14', 0.09, 1.74, 0.19, 0.055, 0.055, 0.04));
-  // عمامه / کلاه / روسری
-  if (hat === 'turban') {
-    g.add(mesh(G.sphere, opts.hatColor || '#f5f1e6', 0, 1.94, 0, 0.48, 0.26, 0.48));
-    g.add(mesh(G.torus, opts.hatColor || '#f5f1e6', 0, 1.87, 0, 0.46, 0.14, 0.46));
-  } else if (hat === 'cap') {
-    g.add(mesh(G.dome, opts.hatColor || '#244b5a', 0, 1.88, 0, 0.46, 0.24, 0.46));
-  } else if (hat === 'scarf') {
-    g.add(mesh(G.dome, opts.hatColor || color, 0, 1.86, 0, 0.5, 0.3, 0.5));
-    g.add(box(opts.hatColor || color, 0, 1.55, -0.22, 0.42, 0.5, 0.12));
+  // تن‌پوش بلند با پروفیل لِیت و بافت پارچه (در نبود لِیت: استوانه مخروطی)
+  const useLathe = G.robe !== G.taper;
+  g.add(useLathe
+    ? part(G.robe, robeM, 0, 0, 0, 1, 1, 1)
+    : part(G.taper, robeM, 0, 0.92, 0, 0.62, 1.25, 0.5));
+  // شانه‌ها و یقه
+  g.add(part(G.ball, robeM, 0, 1.44, 0, 0.60, 0.30, 0.40));
+  const collar = part(G.torus, fabricMaterial(shadeHex('#c9a227', 1)), 0, 1.545, 0, 0.36, 0.36, 0.55);
+  collar.rotation.x = Math.PI / 2;
+  g.add(collar);
+  // جلیقه تیره‌تر روی سینه (برای برخی)
+  if (Math.random() < 0.45) g.add(part(G.box, fabricMaterial(shadeHex(color, 0.68)), 0, 1.23, 0.235, 0.30, 0.44, 0.055));
+  // کمربند، سگک و کیسه
+  g.add(part(G.cyl, beltM, 0, 0.86, 0, 0.56, 0.13, 0.56));
+  g.add(part(G.box, mat('#c9a227'), 0, 0.86, 0.27, 0.14, 0.09, 0.04));
+  if (Math.random() < 0.5) {
+    g.add(part(G.box, beltM, 0.29, 0.73, 0.10, 0.11, 0.20, 0.17));
+    g.add(part(G.box, mat('#5d3a20'), 0.29, 0.84, 0.10, 0.12, 0.05, 0.18));
   }
-  // دست‌ها (محور چرخش از شانه)
-  const armGeo = G.cyl;
-  const leftArm = new THREE.Group(); leftArm.position.set(-0.36, 1.38, 0);
-  leftArm.add(mesh(armGeo, color, 0, -0.28, 0, 0.16, 0.56, 0.16));
-  leftArm.add(mesh(G.sphere, skin, 0, -0.58, 0, 0.15, 0.15, 0.15));
-  const rightArm = new THREE.Group(); rightArm.position.set(0.36, 1.38, 0);
-  rightArm.add(mesh(armGeo, color, 0, -0.28, 0, 0.16, 0.56, 0.16));
-  rightArm.add(mesh(G.sphere, skin, 0, -0.58, 0, 0.15, 0.15, 0.15));
-  g.add(leftArm, rightArm);
-  // پاها (محور چرخش از ران)
-  const leftLeg = new THREE.Group(); leftLeg.position.set(-0.15, 0.55, 0);
-  leftLeg.add(mesh(armGeo, dark, 0, -0.27, 0, 0.17, 0.54, 0.17));
-  leftLeg.add(box('#2b211a', 0, -0.52, 0.06, 0.2, 0.1, 0.3));
-  const rightLeg = new THREE.Group(); rightLeg.position.set(0.15, 0.55, 0);
-  rightLeg.add(mesh(armGeo, dark, 0, -0.27, 0, 0.17, 0.54, 0.17));
-  rightLeg.add(box('#2b211a', 0, -0.52, 0.06, 0.2, 0.1, 0.3));
-  g.add(leftLeg, rightLeg);
 
-  // ابزار پیشه برای برخی شهروندان
-  if (opts.tool === 'farm') g.add(box('#8b5e3c', 0.46, 0.75, 0.1, 0.06, 1.1, 0.06));
-  if (opts.tool === 'staff') g.add(box('#6b4423', 0.44, 0.85, 0.1, 0.06, 1.7, 0.06));
+  // گردن و سر (با بافت پوست)
+  g.add(part(G.cyl, skinM, 0, 1.60, 0, 0.17, 0.20, 0.17));
+  g.add(part(G.head, skinM, 0, 1.76, 0, 0.42, 0.47, 0.43));
+  // جزئیات صورت (سایه نمی‌اندازند تا سبک بمانند)
+  const face = (m) => { m.castShadow = false; g.add(m); return m; };
+  for (const sd of [-1, 1]) {
+    face(part(G.ball, skinM, sd * 0.205, 1.75, 0, 0.06, 0.10, 0.08));      // گوش
+    face(part(G.ball, mat('#f6f1e6'), sd * 0.088, 1.79, 0.185, 0.075, 0.055, 0.045)); // سفیدی چشم
+    face(part(G.ball, irisM, sd * 0.088, 1.79, 0.218, 0.038, 0.038, 0.022));          // عنبیه
+    const brow = face(part(G.box, hairM, sd * 0.09, 1.848, 0.195, 0.105, 0.028, 0.03)); // ابرو
+    brow.rotation.z = -sd * 0.18;
+  }
+  const nose = face(part(G.cone, skinM, 0, 1.735, 0.225, 0.08, 0.14, 0.08)); // بینی
+  nose.rotation.x = Math.PI / 2;
+  // ریش و سبيل یا دهان
+  const wantBeard = hat !== 'scarf' && Math.random() < 0.38;
+  if (wantBeard) {
+    g.add(part(G.ball, hairM, 0, 1.625, 0.07, 0.34, 0.32, 0.34));
+    if (Math.random() < 0.5) {
+      const tuft = part(G.cone, hairM, 0, 1.52, 0.13, 0.16, 0.24, 0.16);
+      tuft.rotation.x = Math.PI;
+      g.add(tuft);
+    }
+    face(part(G.box, hairM, 0, 1.688, 0.215, 0.13, 0.035, 0.03));
+  } else {
+    face(part(G.box, mat('#9b5a4a'), 0, 1.665, 0.21, 0.095, 0.022, 0.025));
+    if (Math.random() < 0.4) face(part(G.box, hairM, 0, 1.692, 0.212, 0.12, 0.03, 0.028));
+  }
+
+  // عمامه لایه‌لایه / کلاه / روسری با بافت پارچه
+  if (hat === 'turban') {
+    const hatCol = opts.hatColor || pick(['#f5f1e6', '#efe6d0', '#e8dcc0', '#d9c9a8', '#f2ead8']);
+    const hatM = fabricMaterial(hatCol);
+    g.add(part(G.ball, hatM, 0, 1.94, 0, 0.50, 0.30, 0.50));
+    const w1 = part(G.torus, hatM, 0, 1.885, 0, 0.48, 0.48, 0.55); w1.rotation.x = Math.PI / 2; g.add(w1);
+    const w2 = part(G.torus, hatM, 0, 1.97, 0.01, 0.42, 0.42, 0.5); w2.rotation.x = Math.PI / 2; g.add(w2);
+    g.add(part(G.ball, hatM, 0.04, 2.06, -0.03, 0.16, 0.13, 0.16));
+    const tail = part(G.box, hatM, 0, 1.70, -0.23, 0.17, 0.36, 0.05);
+    tail.rotation.x = 0.15;
+    g.add(tail);
+  } else if (hat === 'cap') {
+    const hatCol = opts.hatColor || pick(['#244b5a', '#5a2e2e', '#2e4a2e', '#4a3a5a', '#6b4a22']);
+    const capM = fabricMaterial(hatCol);
+    g.add(part(G.dome, capM, 0, 1.88, 0, 0.47, 0.27, 0.47));
+    g.add(part(G.cyl, capM, 0, 1.87, 0, 0.48, 0.07, 0.48));
+    g.add(part(G.ball, capM, 0, 2.02, 0, 0.08, 0.08, 0.08));
+    for (const sd of [-1, 1]) g.add(part(G.box, hairM, sd * 0.20, 1.81, -0.02, 0.06, 0.17, 0.16));
+  } else if (hat === 'scarf') {
+    const scarfCol = opts.hatColor || pick(['#8e3b5e', '#20639b', '#7a4a8b', '#b5533c', '#2e7d6b', '#5a4632']);
+    const scarfM = fabricMaterial(scarfCol);
+    g.add(part(G.dome, scarfM, 0, 1.90, -0.02, 0.53, 0.35, 0.53));
+    const band = part(G.torus, fabricMaterial(shadeHex(scarfCol, 0.78)), 0, 1.90, -0.01, 0.46, 0.46, 0.4);
+    band.rotation.x = Math.PI / 2;
+    g.add(band);
+    const back = part(G.box, scarfM, 0, 1.60, -0.21, 0.36, 0.54, 0.06);
+    back.rotation.x = -0.08;
+    g.add(back);
+    for (const sd of [-1, 1]) g.add(part(G.box, scarfM, sd * 0.21, 1.64, 0.03, 0.07, 0.44, 0.21));
+  }
+
+  // دست‌ها: آستین گشاد + سرآستین + ساعد برهنه + دست و انگشت شست (محور از شانه)
+  let leftArm = null, rightArm = null;
+  for (const sd of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sd * 0.33, 1.44, 0);
+    pivot.rotation.z = sd * 0.06;
+    pivot.add(part(G.taper, robeM, 0, -0.15, 0, 0.21, 0.32, 0.21));
+    pivot.add(part(G.cyl, beltM, 0, -0.30, 0, 0.22, 0.055, 0.22));
+    pivot.add(part(G.cyl, skinM, 0, -0.43, 0.01, 0.115, 0.24, 0.115));
+    pivot.add(part(G.ball, skinM, 0, -0.60, 0.02, 0.13, 0.16, 0.13));
+    pivot.add(part(G.ball, skinM, -sd * 0.055, -0.62, 0.08, 0.06, 0.09, 0.06));
+    g.add(pivot);
+    if (sd < 0) leftArm = pivot; else rightArm = pivot;
+  }
+  // پاها: شلوار + کفش با پنجه (محور از ران)
+  let leftLeg = null, rightLeg = null;
+  for (const sd of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(sd * 0.13, 0.58, 0);
+    pivot.add(part(G.taper, trouserM, 0, -0.24, 0, 0.18, 0.48, 0.18));
+    pivot.add(part(G.box, shoeM, 0, -0.52, 0.05, 0.17, 0.09, 0.31));
+    pivot.add(part(G.ball, shoeM, 0, -0.53, 0.20, 0.16, 0.09, 0.13));
+    g.add(pivot);
+    if (sd < 0) leftLeg = pivot; else rightLeg = pivot;
+  }
+
+  // ابزار پیشه
+  if (opts.tool === 'farm') {
+    g.add(part(G.box, mat('#8b5e3c'), 0.46, 0.75, 0.1, 0.06, 1.1, 0.06));
+    g.add(part(G.box, mat('#7d7d7d'), 0.46, 0.22, 0.16, 0.16, 0.05, 0.10));
+  }
+  if (opts.tool === 'staff') {
+    g.add(part(G.box, mat('#6b4423'), 0.44, 0.85, 0.1, 0.06, 1.7, 0.06));
+    g.add(part(G.ball, mat('#c9a227'), 0.44, 1.74, 0.1, 0.11, 0.11, 0.11));
+  }
+
+  // بهینه‌سازی: فقط تن‌پوش و سر سایه می‌اندازند (اجزای ریز صورت/دست سایه ندارند)
+  g.traverse(o => { if (o.isMesh) o.castShadow = false; });
+  if (g.children[0]) g.children[0].castShadow = true;
+  g.traverse(o => { if (o.isMesh && o.geometry === G.head) o.castShadow = true; });
 
   g.scale.setScalar(scale);
   g.userData = { leftArm, rightArm, leftLeg, rightLeg, phase: Math.random() * 6.28, lastX: 0, lastZ: 0 };
@@ -2034,6 +2373,14 @@ function updateAtmosphere() {
   sun.color.setHex(night > 0.45 ? 0xffb27a : 0xfff2d6);
   hemi.intensity = 0.75 * (1 - night * 0.65);
   if (crownMat) crownMat.color.set(se.tree);
+  // ته‌رنگ فصلی زمین (زمستان برفی، پاییز گرم)
+  try {
+    const tint = sIdx === 3 ? '#dfe9e6' : sIdx === 2 ? '#eed09e' : '#ffffff';
+    for (const tp of ['grass', 'fertile', 'forest', 'desert', 'mountain']) {
+      const gm = groundMaterial(tp);
+      if (gm && gm.color && gm.color.set) gm.color.set(tint);
+    }
+  } catch (e) {}
   if (snowPoints) {
     snowPoints.material.color.set(sIdx === 3 ? '#ffffff' : sIdx === 0 ? '#ffd7e6' : sIdx === 2 ? '#e8a65a' : '#ffe6a0');
     snowPoints.material.size = sIdx === 3 ? 0.45 : 0.28;
