@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>کدخدای ایران ۳D | شهرسازی سه‌بعدی و مدیریت منابع</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="brand">
+      <span class="brand-icon">🏰</span>
+      <div>
+        <div class="brand-title">کدخدای ایران</div>
+        <div class="brand-sub">شهرسازی سه‌بعدی به سبک ایرانی</div>
+      </div>
+    </div>
+    <div class="res-chips">
+      <div class="chip" title="طلا"><span>🪙</span><b id="resGold">۰</b></div>
+      <div class="chip" title="غذا"><span>🍞</span><b id="resFood">۰</b></div>
+      <div class="chip" title="چوب"><span>🪵</span><b id="resWood">۰</b></div>
+      <div class="chip" title="سنگ"><span>🪨</span><b id="resStone">۰</b></div>
+      <div class="chip" title="دانش"><span>📚</span><b id="resKnowledge">۰</b></div>
+      <div class="chip" title="جمعیت"><span>👥</span><b id="resPop">۰</b></div>
+      <div class="chip" title="شادی مردم"><span>😊</span><b id="resHappy">۰٪</b></div>
+      <div class="chip date" title="تاریخ"><span id="seasonIcon">🌸</span><b id="dateLabel">روز ۱ — بهار</b></div>
+    </div>
+    <div class="top-actions">
+      <div class="speed-group">
+        <button id="btnPause" class="tbtn" title="توقف (Space)">⏸</button>
+        <button id="btnSpeed1" class="tbtn active" title="سرعت عادی">▶</button>
+        <button id="btnSpeed2" class="tbtn" title="سرعت ۲ برابر">⏩</button>
+        <button id="btnSpeed3" class="tbtn" title="سرعت ۳ برابر">⏭</button>
+      </div>
+      <button id="btnTech" class="tbtn wide">🔬 فناوری</button>
+      <button id="btnWalk" class="tbtn wide">🚶 قدم زدن</button>
+      <button id="btnSave" class="tbtn" title="ذخیره بازی">💾</button>
+      <button id="btnSound" class="tbtn" title="صدا">🔊</button>
+      <button id="btnHelp" class="tbtn" title="راهنما">❓</button>
+    </div>
+  </header>
+
+  <div id="main">
+    <aside id="build-panel">
+      <div class="panel-title">🔨 ساخت‌وساز</div>
+      <div class="tool-row">
+        <button id="toolInspect" class="tool active">🔍 بررسی</button>
+        <button id="toolDemolish" class="tool">🧨 تخریب</button>
+      </div>
+      <div id="buildList"></div>
+      <div class="build-hint">برای ساخت: ساختمان را انتخاب و روی نقشه کلیک کنید • راست‌درگ = چرخش دوربین • راست‌کلیک = لغو</div>
+    </aside>
+
+    <div id="canvas-wrap">
+      <canvas id="gameCanvas"></canvas>
+      <div id="quest-box">
+        <div class="quest-title">🎯 هدف فعلی</div>
+        <div id="questText">...</div>
+        <div id="questReward"></div>
+      </div>
+      <div id="log-box"></div>
+      <div id="walk-hint" class="hidden">🚶 دید اول‌شخص: WASD حرکت • درگ موس = نگاه کردن • E تعامل • Esc خروج</div>
+      <div id="info-panel" class="hidden"></div>
+      <div id="trade-panel" class="hidden"></div>
+      <div id="tech-panel" class="hidden"></div>
+      <div id="toast" class="hidden"></div>
+    </div>
+
+    <aside id="side-panel">
+      <div class="panel-title">📊 وضعیت شهر</div>
+      <div id="cityStats"></div>
+      <div class="panel-title">⚖️ مالیات</div>
+      <div class="tax-box">
+        <input type="range" id="taxRange" min="0" max="40" value="10">
+        <div class="tax-label">نرخ مالیات: <b id="taxLabel">۱۰٪</b></div>
+        <div class="tax-note">مالیات زیاد = درآمد بیشتر، ولی نارضایتی و شورش مردم!</div>
+      </div>
+      <div class="panel-title">💡 نکته‌های کدخدا</div>
+      <div class="tips">
+        <p>🌾 مزارع در تابستان به آب‌انبار یا قنات نیاز دارند.</p>
+        <p>🔥 در زمستان هر خانه یک چوب (هیزم) مصرف می‌کند.</p>
+        <p>☕ قهوه‌خانه و مسجد شادی مردم را زیاد می‌کند.</p>
+        <p>🐪 کاروان‌ها به بازار می‌آیند؛ خریدوفروش کنید.</p>
+        <p>⚔️ دیوار، برج و زورخانه از راهزنان دفاع می‌کنند.</p>
+        <p>📚 مدرسه دانش می‌سازد؛ با آن فناوری پژوهش کنید.</p>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<div id="title-screen">
+  <div class="title-card">
+    <div class="title-emoji">🏰 🐪 🕌</div>
+    <h1>کدخدای ایران</h1>
+    <p class="title-sub">شهرسازی و مدیریت منابع به سبک ایرانی<br>از کشاورز و پیشه‌ور تا کدخدا و شاه</p>
+    <div class="title-btns">
+      <button id="btnNew" class="big-btn">🌱 شروع بازی جدید</button>
+      <button id="btnContinue" class="big-btn alt hidden">▶ ادامه بازی</button>
+      <button id="btnHelp2" class="big-btn alt">📖 راهنمای بازی</button>
+    </div>
+    <p class="title-foot">نسخهٔ ۳D v3 • بدون نیاز به نصب — همین‌جا در مرورگر بازی کنید • با ❤️ برای ایران</p>
+  </div>
+</div>
+
+<div id="help-modal" class="hidden">
+  <div class="modal-card">
+    <h2>📖 راهنمای بازی</h2>
+    <div class="help-body">
+      <p>🎯 <b>هدف:</b> شهر را آباد کنید! جمعیت را به <b>۸۰ نفر</b> برسانید و شادی مردم را بالای <b>۷۰٪</b> نگه دارید.</p>
+      <p>🔨 <b>ساخت‌وساز:</b> از پنل سمت راست ساختمان انتخاب کنید و روی نقشه بگذارید. شهروندان خودکار استخدام می‌شوند.</p>
+      <p>👥 <b>شهروندان:</b> در خانه زندگی می‌کنند، سر کار می‌روند، غذا می‌خورند و مالیات می‌دهند. اگر شاد نباشند، شهر را ترک می‌کنند!</p>
+      <p>🌸☀️🍂❄️ <b>فصول:</b> تابستان = مزارع و خانه‌ها به آب‌انبار/بادگیر نیاز دارند. زمستان = هر خانه هیزم (چوب) مصرف می‌کند و مزارع خواب‌اند.</p>
+      <p>🐪 <b>تجارت:</b> هر چند روز یک کاروان به بازار می‌آید. غذا، چوب و سنگ بخرید و بفروشید. کاروانسرا قیمت‌ها را بهتر می‌کند.</p>
+      <p>💼 <b>اقتصاد نوظهور:</b> هر شهروند کیف پول، حقوق و پس‌انداز دارد؛ وقتی پولش کافی شود، <b>خودش زمین می‌خرد و خانه می‌سازد</b> (ملک به نام او سند می‌خورد و شما بدون توافق نمی‌توانید آن را تخریب کنید). گاهی یک پیشه‌ور <b>محرمانه فناوری اختراع می‌کند</b>؛ در پنل 🔬 فناوری می‌توانید امتیازش را بخرید، او را استخدام کنید یا مصادره کنید (با عواقب اجتماعی).</p>
+      <p>⚔️ <b>راهزنان:</b> به شهر و کاروان‌ها حمله می‌کنند. دیوار، برج نگهبانی و زورخانه دفاع شما هستند. چاپارخانه خبرشان را زودتر می‌آورد.</p>
+      <p>🔬 <b>فناوری:</b> مدرسه دانش تولید می‌کند. با دانش، فناوری‌هایی مثل قنات، آبیاری و چاپ پژوهش کنید.</p>
+      <p>🚶 <b>قدم‌زدن:</b> دکمه «قدم زدن» را بزنید تا از دید اول‌شخص در شهر راه بروید (WASD، با درگ موس بچرخید). با E به قهوه‌خانه بروید، با مردم حرف بزنید و در بازار معامله کنید!</p>
+      <p>🎮 <b>دوربین سه‌بعدی:</b> درگ چپ = جابه‌جایی، درگ راست (یا Q/E) = چرخش و زاویه، چرخ موس = زوم، Space = توقف. آدم‌ها و ساختمان‌ها همگی مش سه‌بعدی متحرک‌اند.</p>
+    </div>
+    <button id="btnCloseHelp" class="big-btn">بستن</button>
+  </div>
+</div>
+
+<div id="end-screen" class="hidden">
+  <div class="modal-card">
+    <h2 id="endTitle"></h2>
+    <p id="endText"></p>
+    <button id="btnRestart" class="big-btn">🔄 بازی دوباره</button>
+  </div>
+</div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="vendor/three.min.js"></script>
+<script src="js/render.js"></script>
+</body>
+</html>
